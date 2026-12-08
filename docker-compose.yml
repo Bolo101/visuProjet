@@ -1,0 +1,17 @@
+services:
+  planning:
+    build: .
+    container_name: planning
+    ports:
+      - "127.0.0.1:5000:5000"   # accessible uniquement depuis cette machine
+    volumes:
+      - planning_data:/data     # les projets survivent aux mises à jour/recréations
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/api/data')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  planning_data:

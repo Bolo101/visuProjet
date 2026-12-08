@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Planning multi-projets</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui,sans-serif;color:#1f2937;background:#f3f4f6;display:flex;flex-direction:column;height:100vh}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #e5e7eb}
+h1{font-size:17px;margin:0 8px 0 0}
+input,select,textarea,button{font:inherit}
+input:not([type=checkbox]):not([type=color]),select,textarea{padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff}
+button{padding:5px 12px;border:1px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer}
+button:hover{background:#f3f4f6}.pri{background:#2563eb;color:#fff;border-color:#2563eb}.pri:hover{background:#1d4ed8}.dng{color:#b91c1c}
+#g{flex:1;overflow:auto;display:grid;grid-template-columns:320px auto;align-content:start;background:#fff}
+#left{position:sticky;left:0;z-index:3;background:#fff;border-right:1px solid #d1d5db}
+.hd{height:52px;position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #d1d5db;padding:30px 10px 0;font-size:11px;color:#6b7280}
+.row,.prow{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #f0f1f3}
+.row{padding-left:22px}.row:hover{background:#f8fafc}
+.nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.prow .nm{font-weight:700}.dur{color:#6b7280;font-size:12px}.tg{cursor:pointer;width:14px;color:#6b7280}
+.prow input[type=color]{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.sm{padding:0 7px;border:0;background:none;font-size:16px}
+#menu{position:fixed;z-index:9;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 8px 24px #0002;padding:4px;display:flex;flex-direction:column}
+#menu button{border:0;text-align:left;background:none}#menu button:hover{background:#eff6ff}#menu[hidden]{display:none}
+dialog{border:0;border-radius:12px;box-shadow:0 20px 50px #0004;padding:20px;width:440px}
+dialog label{display:block;margin:8px 0 2px;font-size:12px;color:#6b7280}
+dialog input:not([type=checkbox]):not([type=color]),dialog textarea{width:100%}
+.deps{max-height:110px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;padding:4px 8px}.deps label{display:flex;gap:6px;margin:2px 0;color:#1f2937;font-size:13px}
+.acts{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}.acts .l{margin-right:auto}
+svg text{font-family:system-ui,sans-serif}svg [data-id]{cursor:pointer}
+</style></head><body>
+<header>
+ <h1>Planning</h1>
+ <button class="pri" id="addP">+ Projet</button>
+ <span>Zoom <button id="zo">−</button><input type="range" id="zoom" min="6" max="80" value="28"><button id="zi">+</button></span>
+ <label><input type="checkbox" id="wd"> Jours ouvrés</label>
+ <span style="flex:1"></span><button id="demo">Démo</button>
+</header>
+<div id="g"><div id="left"></div><div id="right"></div></div>
+<div id="menu" hidden></div><dialog id="dlg"></dialog>
+<script>
+let S={projects:[],workdays:true},DW=28,collapsed=new Set();
+const RH=36,HH=52,$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});const j=await r.json();if(!r.ok){alert(j.error||'Erreur');return false}S=j;render();return true}
+const find=id=>{for(const p of S.projects){const t=p.tasks.find(x=>x.id===id);if(t)return[p,t]}return[]};
+const setZoom=v=>{DW=Math.max(6,Math.min(80,v));$('#zoom').value=DW;render()};
+
+function render(){
+ const Ps=S.projects,all=Ps.flatMap(p=>p.tasks);$('#wd').checked=S.workdays;
+ let t0=new Date(Math.min(...Ps.map(p=>Date.parse(p.start)),...all.map(t=>Date.parse(t.start)),Date.now()));t0.setUTCDate(t0.getUTCDate()-(t0.getUTCDay()+6)%7);
+ const di=s=>Math.round((Date.parse(s)-t0)/864e5),N=Math.max(42,...all.map(t=>di(t.end)+8)),W=N*DW;
+ const R=[];Ps.forEach(p=>{R.push({p});if(!collapsed.has(p.id))p.tasks.forEach(t=>R.push({p,t}))});const H=R.length*RH,idx={};
+ R.forEach((r,i)=>{if(r.t)idx[r.t.id]=i});
+ let hd='',bg='';
+ for(let i=0;i<N;i++){const d=new Date(t0.getTime()+i*864e5),x=i*DW;
+  if(d.getUTCDay()%6===0)bg+=`<rect x="${x}" y="0" width="${DW}" height="${H}" fill="#0000000a"/>`;
+  if(d.getUTCDate()===1||i===0)hd+=`<line x1="${x}" x2="${x}" y1="0" y2="${HH}" stroke="#d1d5db"/><text x="${x+4}" y="18" font-weight="600" font-size="13">${d.toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'})}</text>`;
+  if(DW>=20||d.getUTCDay()===1&&DW>=9)hd+=`<text x="${x+DW/2}" y="44" text-anchor="middle" fill="#6b7280" font-size="11">${d.getUTCDate()}</text>`}
+ let left=`<div class="hd">Projets et blocs</div>`,rb='',bars='',arr='';
+ R.forEach((r,i)=>{const y=i*RH,c=r.p.color;
+  if(!r.t){rb+=`<rect y="${y}" width="${W}" height="${RH}" fill="${c}" opacity=".16"/><rect y="${y}" width="${W}" height="3" fill="${c}"/>`;
+   left+=`<div class="prow" style="background:${c}22;border-left:6px solid ${c}"><span class="tg" data-tg="${r.p.id}">${collapsed.has(r.p.id)?'▸':'▾'}</span>
+   <input type="color" value="${c}" data-pc="${r.p.id}" title="Couleur du projet"><b class="nm" data-pe="${r.p.id}" title="Modifier le projet">${esc(r.p.name)}</b>
+   <button class="sm" data-pa="${r.p.id}" title="Ajouter un bloc (nouvelle branche)">＋</button></div>`;return}
+  const t=r.t,x=di(t.start)*DW,ms=t.duration===0,w=ms?0:(di(t.end)+1)*DW-x,ty=y+RH/2+4;
+  const tip=`<title>${esc(t.name)}${t.note?'\n\n'+esc(t.note):''}</title>`;
+  const fits=!ms&&w>t.name.length*6.8+16,lab=esc(t.name)+(t.note?' 📝':'');
+  bars+=ms?`<g data-id="${t.id}">${tip}<path d="M${x+DW/2} ${y+8}l9 10-9 10-9-10z" fill="${c}"/><text x="${x+DW/2+14}" y="${ty}" font-size="12">${lab}</text></g>`
+   :`<g data-id="${t.id}">${tip}<rect x="${x}" y="${y+6}" width="${w}" height="${RH-12}" rx="6" fill="${c}"/>${fits?`<text x="${x+8}" y="${ty}" fill="#fff" font-size="12" font-weight="600">${lab}</text>`:`<text x="${x+w+6}" y="${ty}" font-size="12">${lab}</text>`}</g>`;
+  rb+=`<line x1="0" x2="${W}" y1="${y+RH}" y2="${y+RH}" stroke="#f0f1f3"/>`;
+  left+=`<div class="row"><span class="nm" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}${t.note?' 📝':''}</span><span class="dur">${t.duration} j</span><button class="sm" data-m="${t.id}">⋯</button></div>`});
+ R.forEach((r,j)=>{if(!r.t)return;r.t.deps.forEach(d=>{const k=idx[d];if(k==null)return;const a=find(d)[1],ma=a.duration===0,mb=r.t.duration===0;
+  const x1=ma?(di(a.start)*DW+DW/2+9):(di(a.end)+1)*DW,y1=k*RH+RH/2,x2=mb?di(r.t.start)*DW+DW/2-9:di(r.t.start)*DW,y2=j*RH+RH/2,m=x1+8;
+  const p=x2>=m+4?`M${x1} ${y1}H${m}V${y2}H${x2-1}`:`M${x1} ${y1}H${m}V${y1+(y2>y1?1:-1)*RH/2}H${x2-8}V${y2}H${x2-1}`;
+  arr+=`<path d="${p}" fill="none" stroke="#475569" stroke-width="1.3" marker-end="url(#ah)"/>`})});
+ const tx=di(new Date().toISOString().slice(0,10))*DW+DW/2;
+ $('#left').innerHTML=left;
+ $('#right').innerHTML=`<svg width="${W}" height="${HH}" style="position:sticky;top:0;z-index:2;background:#fff;display:block;border-bottom:1px solid #d1d5db">${hd}</svg>
+ <svg width="${W}" height="${H}" style="display:block"><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4 0 8z" fill="#475569"/></marker></defs>${bg}${rb}<line x1="${tx}" x2="${tx}" y1="0" y2="${H}" stroke="#ef4444" stroke-dasharray="4 3"/>${arr}${bars}</svg>`}
+
+document.addEventListener('click',e=>{const m=$('#menu'),q=s=>e.target.closest(s);if(!q('#menu'))m.hidden=true;if(q('dialog'))return;
+ if(q('[data-tg]')){const i=q('[data-tg]').dataset.tg;collapsed.has(i)?collapsed.delete(i):collapsed.add(i);return render()}
+ if(q('[data-pe]'))return editProject(q('[data-pe]').dataset.pe);
+ if(q('[data-pa]'))return editTask(null,{pid:q('[data-pa]').dataset.pa});
+ if(q('[data-m]')){const i=q('[data-m]').dataset.m,r=q('[data-m]').getBoundingClientRect();
+  m.innerHTML=[['after','➜ Insérer après (entre deux blocs)'],['before','⇤ Insérer avant'],['branch','⑂ Créer une branche (suite en parallèle)'],['parallel','⇉ Bloc simultané (même départ)'],['edit','✎ Modifier / note'],['del','🗑 Supprimer']].map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
+  m.style.left=Math.min(r.left,innerWidth-290)+'px';m.style.top=Math.min(r.bottom,innerHeight-230)+'px';m.hidden=false;e.stopPropagation();
+  m.onclick=ev=>{const k=ev.target.dataset.k;if(!k)return;m.hidden=true;
+   if(k==='del'){if(confirm('Supprimer ce bloc ? Les suivants seront rattachés aux précédents.'))api('DELETE','/api/tasks/'+i)}
+   else if(k==='edit')editTask(i);else editTask(null,{pid:find(i)[0].id,mode:k,ref:i})};return}
+ if(q('[data-id]'))editTask(q('[data-id]').dataset.id)});
+document.addEventListener('change',e=>{const c=e.target.dataset.pc;if(c)api('PATCH','/api/projects/'+c,{color:e.target.value})});
+
+function editTask(id,ctx){
+ const [p0,t0]=id?find(id):[],p=id?p0:S.projects.find(x=>x.id===ctx.pid),rel=!id&&ctx.mode,
+  t=t0||{name:'',note:'',duration:3,deps:[]},lbl={after:'après',before:'avant',branch:'en branche depuis',parallel:'en simultané de'};
+ const down=new Set([id]);if(id)for(let ch=1;ch;){ch=0;p.tasks.forEach(x=>{if(!down.has(x.id)&&x.deps.some(d=>down.has(d))){down.add(x.id);ch=1}})}
+ $('#dlg').innerHTML=`<h3 style="margin:0 0 8px">${id?'Modifier le bloc':'Nouveau bloc'} <small style="color:${p.color}">· ${esc(p.name)}</small></h3>
+ ${rel?`<div style="color:#2563eb;font-size:13px">Sera créé ${lbl[ctx.mode]} « ${esc(find(ctx.ref)[1].name)} »</div>`:''}
+ <label>Titre du bloc</label><input id="f_n" value="${esc(t.name)}"><label>Durée (jours, 0 = jalon)</label><input type="number" min="0" id="f_d" value="${t.duration}">
+ <label>Note</label><textarea id="f_t" rows="4" style="width:100%">${esc(t.note)}</textarea>
+ ${rel?'':`<label>Démarre après (laisser vide = début de projet)</label><div class="deps">${p.tasks.filter(x=>!down.has(x.id)).map(x=>`<label><input type="checkbox" value="${x.id}" ${t.deps.includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')||'<i>Aucun autre bloc</i>'}</div>`}
+ <div class="acts"><button class="l dng" id="f_del" ${id?'':'hidden'}>Supprimer</button><button id="f_x">Annuler</button><button class="pri" id="f_ok">Enregistrer</button></div>`;
+ const d=$('#dlg');d.showModal();$('#f_n').focus();$('#f_x').onclick=()=>d.close();
+ $('#f_del').onclick=()=>confirm('Supprimer ce bloc ?')&&api('DELETE','/api/tasks/'+id).then(ok=>ok&&d.close());
+ $('#f_ok').onclick=async()=>{const b={name:$('#f_n').value,duration:$('#f_d').value,note:$('#f_t').value};
+  if(rel){b.ref=ctx.ref;b.mode=ctx.mode}else b.deps=[...d.querySelectorAll('.deps input:checked')].map(i=>i.value);
+  if(await(id?api('PATCH','/api/tasks/'+id,b):api('POST',`/api/projects/${p.id}/tasks`,b)))d.close()}}
+
+function editProject(id){
+ const p=id?S.projects.find(x=>x.id===id):{name:'',color:'#10b981',start:new Date().toISOString().slice(0,10)};
+ $('#dlg').innerHTML=`<h3 style="margin:0 0 8px">${id?'Modifier le projet':'Nouveau projet'}</h3>
+ <label>Titre du projet</label><input id="p_n" value="${esc(p.name)}"><label>Date de début</label><input type="date" id="p_s" value="${p.start}">
+ <label>Couleur</label><input type="color" id="p_c" value="${p.color}" style="width:60px;height:32px">
+ <div class="acts"><button class="l dng" id="p_del" ${id?'':'hidden'}>Supprimer</button><button id="p_x">Annuler</button><button class="pri" id="p_ok">Enregistrer</button></div>`;
+ const d=$('#dlg');d.showModal();$('#p_n').focus();$('#p_x').onclick=()=>d.close();
+ $('#p_del').onclick=()=>confirm('Supprimer ce projet et tous ses blocs ?')&&api('DELETE','/api/projects/'+id).then(ok=>ok&&d.close());
+ $('#p_ok').onclick=async()=>{const b={name:$('#p_n').value,start:$('#p_s').value,color:$('#p_c').value};
+  if(await(id?api('PATCH','/api/projects/'+id,b):api('POST','/api/projects',b)))d.close()}}
+
+$('#addP').onclick=()=>editProject();$('#demo').onclick=()=>confirm('Remplacer tout par l’exemple de démonstration ?')&&api('POST','/api/reset');
+$('#wd').onchange=e=>api('PUT','/api/config',{workdays:e.target.checked});
+$('#zoom').oninput=e=>setZoom(+e.target.value);$('#zi').onclick=()=>setZoom(DW*1.25);$('#zo').onclick=()=>setZoom(DW/1.25);
+$('#g').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(DW*(e.deltaY<0?1.1:1/1.1))}},{passive:false});
+api('GET','/api/data');
+</script></body></html>

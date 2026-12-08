@@ -13,7 +13,7 @@ def mk(name, color, start, items):
     ids, ts = {}, []
     for k, n, d, deps in items:
         ids[k] = nid()
-        ts.append(dict(id=ids[k], name=n, note="", duration=d, deps=[ids[x] for x in deps]))
+        ts.append(dict(id=ids[k], name=n, note="", duration=d, deps=[ids[x] for x in deps], done=False, progress=0))
     return dict(id=nid(), name=name, color=color, start=start.isoformat(), tasks=ts)
 
 
@@ -22,6 +22,8 @@ def demo():
     a = mk("Site web", "#2563eb", t, [("c", "Cadrage", 3, []), ("d", "Design", 5, ["c"]), ("v", "Développement", 8, ["c"]),
                                       ("i", "Intégration", 3, ["d", "v"]), ("m", "Mise en ligne", 0, ["i"])])
     a["tasks"][0]["note"] = "Réunion de lancement avec le client, validation du périmètre."
+    a["tasks"][0].update(done=True, progress=100)
+    a["tasks"][2]["progress"] = 40
     b = mk("Événement", "#f59e0b", t + timedelta(days=7), [("l", "Choix du lieu", 4, []), ("t", "Traiteur", 3, ["l"]),
                                                           ("c", "Communication", 6, ["l"]), ("j", "Jour J", 1, ["t", "c"])])
     return dict(workdays=True, projects=[a, b])
@@ -80,8 +82,21 @@ def schedule(p, wd):
     out = []
     for t in p["tasks"]:
         s = start(t["id"])
-        out.append({**t, "start": u2d(s).isoformat(), "end": u2d(max(s + t["duration"] - 1, s)).isoformat()})
+        out.append({"done": False, "progress": 0, **t, "start": u2d(s).isoformat(), "end": u2d(max(s + t["duration"] - 1, s)).isoformat()})
     return out
+
+
+def status(t, b):
+    """Case « terminé » et avancement en % : 100 % <=> terminé."""
+    if "progress" in b:
+        t["progress"] = min(100, num(b["progress"]))
+        t["done"] = t["progress"] >= 100
+    if "done" in b:
+        t["done"] = bool(b["done"])
+        if t["done"]:
+            t["progress"] = 100
+        elif t.get("progress", 0) >= 100:
+            t["progress"] = 0
 
 
 def view(d):
@@ -157,7 +172,8 @@ def add_task(pid):
     d, b = load(), request.json
     p = proj(d, pid)
     t = dict(id=nid(), name=b.get("name") or "Nouveau bloc", note=b.get("note", ""),
-             duration=num(b.get("duration", 3)), deps=list(b.get("deps", [])))
+             duration=num(b.get("duration", 3)), deps=list(b.get("deps", [])), done=False, progress=0)
+    status(t, b)
     L, ref, mode = p["tasks"], b.get("ref"), b.get("mode")
     if ref:
         i = next(k for k, x in enumerate(L) if x["id"] == ref)
@@ -186,6 +202,7 @@ def edit_task(tid):
     t["note"] = b.get("note", t["note"])
     t["duration"] = num(b.get("duration", t["duration"]))
     t["deps"] = list(dict.fromkeys(b.get("deps", t["deps"])))
+    status(t, b)
     return commit(d)
 
 

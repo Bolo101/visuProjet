@@ -14,7 +14,8 @@ button:hover{background:#f3f4f6}.pri{background:#2563eb;color:#fff;border-color:
 #left{position:sticky;left:0;z-index:3;background:#fff;border-right:1px solid #d1d5db}
 .hd{height:52px;position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #d1d5db;padding:30px 10px 0;font-size:11px;color:#6b7280}
 .row,.prow{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #f0f1f3}
-.row{padding-left:22px}.row:hover{background:#f8fafc}
+.row{padding-left:10px}.row:hover{background:#f8fafc}.row input[type=checkbox]{margin:0;width:16px;height:16px;cursor:pointer}
+.row.done .nm{text-decoration:line-through;color:#9ca3af}
 .nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
 .prow .nm{font-weight:700}.dur{color:#6b7280;font-size:12px}.tg{cursor:pointer;width:14px;color:#6b7280}
 .prow input[type=color]{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
@@ -57,17 +58,17 @@ function render(){
   if(DW>=20||d.getUTCDay()===1&&DW>=9)hd+=`<text x="${x+DW/2}" y="44" text-anchor="middle" fill="#6b7280" font-size="11">${d.getUTCDate()}</text>`}
  let left=`<div class="hd">Projets et blocs</div>`,rb='',bars='',arr='';
  R.forEach((r,i)=>{const y=i*RH,c=r.p.color;
-  if(!r.t){rb+=`<rect y="${y}" width="${W}" height="${RH}" fill="${c}" opacity=".16"/><rect y="${y}" width="${W}" height="3" fill="${c}"/>`;
+  if(!r.t){const ts=r.p.tasks,wt=ts.reduce((a,t)=>a+Math.max(t.duration,1),0),pp=wt?Math.round(ts.reduce((a,t)=>a+Math.max(t.duration,1)*t.progress,0)/wt):0;rb+=`<rect y="${y}" width="${W}" height="${RH}" fill="${c}" opacity=".16"/><rect y="${y}" width="${W}" height="3" fill="${c}"/>`;
    left+=`<div class="prow" style="background:${c}22;border-left:6px solid ${c}"><span class="tg" data-tg="${r.p.id}">${collapsed.has(r.p.id)?'▸':'▾'}</span>
-   <input type="color" value="${c}" data-pc="${r.p.id}" title="Couleur du projet"><b class="nm" data-pe="${r.p.id}" title="Modifier le projet">${esc(r.p.name)}</b>
+   <input type="color" value="${c}" data-pc="${r.p.id}" title="Couleur du projet"><b class="nm" data-pe="${r.p.id}" title="Modifier le projet">${esc(r.p.name)}</b><span class="dur" title="Avancement du projet">${pp} %</span>
    <button class="sm" data-pa="${r.p.id}" title="Ajouter un bloc (nouvelle branche)">＋</button></div>`;return}
   const t=r.t,x=di(t.start)*DW,ms=t.duration===0,w=ms?0:(di(t.end)+1)*DW-x,ty=y+RH/2+4;
   const tip=`<title>${esc(t.name)}${t.note?'\n\n'+esc(t.note):''}</title>`;
-  const fits=!ms&&w>t.name.length*6.8+16,lab=esc(t.name)+(t.note?' 📝':'');
+  const txt=(t.done?'✓ ':'')+t.name+(t.note?' 📝':'')+(t.progress>0&&!t.done&&!ms?` · ${t.progress} %`:''),lab=esc(txt),fits=!ms&&w>txt.length*6.8+16;
   bars+=ms?`<g data-id="${t.id}">${tip}<path d="M${x+DW/2} ${y+8}l9 10-9 10-9-10z" fill="${c}"/><text x="${x+DW/2+14}" y="${ty}" font-size="12">${lab}</text></g>`
-   :`<g data-id="${t.id}">${tip}<rect x="${x}" y="${y+6}" width="${w}" height="${RH-12}" rx="6" fill="${c}"/>${fits?`<text x="${x+8}" y="${ty}" fill="#fff" font-size="12" font-weight="600">${lab}</text>`:`<text x="${x+w+6}" y="${ty}" font-size="12">${lab}</text>`}</g>`;
+   :`<g data-id="${t.id}">${tip}<rect x="${x}" y="${y+6}" width="${w}" height="${RH-12}" rx="6" fill="${c}"/><rect x="${x}" y="${y+6}" width="${w*t.progress/100}" height="${RH-12}" rx="6" fill="#000" opacity=".25"/>${fits?`<text x="${x+8}" y="${ty}" fill="#fff" font-size="12" font-weight="600">${lab}</text>`:`<text x="${x+w+6}" y="${ty}" font-size="12">${lab}</text>`}</g>`;
   rb+=`<line x1="0" x2="${W}" y1="${y+RH}" y2="${y+RH}" stroke="#f0f1f3"/>`;
-  left+=`<div class="row"><span class="nm" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}${t.note?' 📝':''}</span><span class="dur">${t.duration} j</span><button class="sm" data-m="${t.id}">⋯</button></div>`});
+  left+=`<div class="row ${t.done?'done':''}"><input type="checkbox" data-ck="${t.id}" ${t.done?'checked':''} title="Terminé"><span class="nm" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}${t.note?' 📝':''}</span><span class="dur">${t.progress} % · ${t.duration} j</span><button class="sm" data-m="${t.id}">⋯</button></div>`});
  R.forEach((r,j)=>{if(!r.t)return;r.t.deps.forEach(d=>{const k=idx[d];if(k==null)return;const a=find(d)[1],ma=a.duration===0,mb=r.t.duration===0;
   const x1=ma?(di(a.start)*DW+DW/2+9):(di(a.end)+1)*DW,y1=k*RH+RH/2,x2=mb?di(r.t.start)*DW+DW/2-9:di(r.t.start)*DW,y2=j*RH+RH/2,m=x1+8;
   const p=x2>=m+4?`M${x1} ${y1}H${m}V${y2}H${x2-1}`:`M${x1} ${y1}H${m}V${y1+(y2>y1?1:-1)*RH/2}H${x2-8}V${y2}H${x2-1}`;
@@ -88,7 +89,8 @@ document.addEventListener('click',e=>{const m=$('#menu'),q=s=>e.target.closest(s
    if(k==='del'){if(confirm('Supprimer ce bloc ? Les suivants seront rattachés aux précédents.'))api('DELETE','/api/tasks/'+i)}
    else if(k==='edit')editTask(i);else editTask(null,{pid:find(i)[0].id,mode:k,ref:i})};return}
  if(q('[data-id]'))editTask(q('[data-id]').dataset.id)});
-document.addEventListener('change',e=>{const c=e.target.dataset.pc;if(c)api('PATCH','/api/projects/'+c,{color:e.target.value})});
+document.addEventListener('change',e=>{const c=e.target.dataset.pc,k=e.target.dataset.ck;
+ if(c)api('PATCH','/api/projects/'+c,{color:e.target.value});if(k)api('PATCH','/api/tasks/'+k,{done:e.target.checked})});
 
 function editTask(id,ctx){
  const [p0,t0]=id?find(id):[],p=id?p0:S.projects.find(x=>x.id===ctx.pid),rel=!id&&ctx.mode,
@@ -97,12 +99,15 @@ function editTask(id,ctx){
  $('#dlg').innerHTML=`<h3 style="margin:0 0 8px">${id?'Modifier le bloc':'Nouveau bloc'} <small style="color:${p.color}">· ${esc(p.name)}</small></h3>
  ${rel?`<div style="color:#2563eb;font-size:13px">Sera créé ${lbl[ctx.mode]} « ${esc(find(ctx.ref)[1].name)} »</div>`:''}
  <label>Titre du bloc</label><input id="f_n" value="${esc(t.name)}"><label>Durée (jours, 0 = jalon)</label><input type="number" min="0" id="f_d" value="${t.duration}">
+ <label>Avancement (%)</label><div style="display:flex;gap:14px;align-items:center"><input type="number" min="0" max="100" id="f_p" value="${t.progress||0}" style="width:90px"><label style="display:flex;gap:6px;align-items:center;margin:0;color:#1f2937;font-size:14px"><input type="checkbox" id="f_done" ${t.done?'checked':''}>Terminé</label></div>
  <label>Note</label><textarea id="f_t" rows="4" style="width:100%">${esc(t.note)}</textarea>
  ${rel?'':`<label>Démarre après (laisser vide = début de projet)</label><div class="deps">${p.tasks.filter(x=>!down.has(x.id)).map(x=>`<label><input type="checkbox" value="${x.id}" ${t.deps.includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')||'<i>Aucun autre bloc</i>'}</div>`}
  <div class="acts"><button class="l dng" id="f_del" ${id?'':'hidden'}>Supprimer</button><button id="f_x">Annuler</button><button class="pri" id="f_ok">Enregistrer</button></div>`;
  const d=$('#dlg');d.showModal();$('#f_n').focus();$('#f_x').onclick=()=>d.close();
+ $('#f_p').oninput=()=>$('#f_done').checked=+$('#f_p').value>=100;
+ $('#f_done').onchange=()=>{const p=$('#f_p');p.value=$('#f_done').checked?100:(+p.value>=100?0:p.value)};
  $('#f_del').onclick=()=>confirm('Supprimer ce bloc ?')&&api('DELETE','/api/tasks/'+id).then(ok=>ok&&d.close());
- $('#f_ok').onclick=async()=>{const b={name:$('#f_n').value,duration:$('#f_d').value,note:$('#f_t').value};
+ $('#f_ok').onclick=async()=>{const b={name:$('#f_n').value,duration:$('#f_d').value,note:$('#f_t').value,progress:$('#f_p').value,done:$('#f_done').checked};
   if(rel){b.ref=ctx.ref;b.mode=ctx.mode}else b.deps=[...d.querySelectorAll('.deps input:checked')].map(i=>i.value);
   if(await(id?api('PATCH','/api/tasks/'+id,b):api('POST',`/api/projects/${p.id}/tasks`,b)))d.close()}}
 

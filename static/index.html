@@ -31,7 +31,7 @@ svg text{font-family:system-ui,sans-serif}svg [data-id]{cursor:pointer}
 </style></head><body>
 <header>
  <h1>Planning</h1>
- <button class="pri" id="addP">+ Projet</button>
+ <button class="pri" id="addP">+ Projet</button><button id="pdf">Exporter PDF</button>
  <span>Zoom <button id="zo">−</button><input type="range" id="zoom" min="6" max="80" value="28"><button id="zi">+</button></span>
  <label><input type="checkbox" id="wd"> Jours ouvrés</label>
  <span style="flex:1"></span><button id="demo">Démo</button>
@@ -122,7 +122,15 @@ function editProject(id){
  $('#p_ok').onclick=async()=>{const b={name:$('#p_n').value,start:$('#p_s').value,color:$('#p_c').value};
   if(await(id?api('PATCH','/api/projects/'+id,b):api('POST','/api/projects',b)))d.close()}}
 
-$('#addP').onclick=()=>editProject();$('#demo').onclick=()=>confirm('Remplacer tout par l’exemple de démonstration ?')&&api('POST','/api/reset');
+function exportPdf(){
+ $('#dlg').innerHTML=`<h3 style="margin:0 0 8px">Exporter en PDF</h3><label>Projets à inclure</label>
+ <div class="deps" style="max-height:220px">${S.projects.map(p=>`<label><input type="checkbox" value="${p.id}" checked><span style="width:10px;height:10px;border-radius:50%;background:${p.color};display:inline-block;margin-top:4px"></span>${esc(p.name)}</label>`).join('')||'<i>Aucun projet</i>'}</div>
+ <div class="acts"><button id="e_x">Annuler</button><button class="pri" id="e_ok">Exporter</button></div>`;
+ const d=$('#dlg');d.showModal();$('#e_x').onclick=()=>d.close();
+ $('#e_ok').onclick=async()=>{const ids=[...d.querySelectorAll('.deps input:checked')].map(i=>i.value);if(!ids.length)return alert('Sélectionnez au moins un projet.');
+  const r=await fetch('/api/export.pdf?ids='+ids.join(','));if(!r.ok)return alert((await r.json()).error||'Erreur');
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='planning.pdf';a.click();d.close()}}
+$('#pdf').onclick=exportPdf;$('#addP').onclick=()=>editProject();$('#demo').onclick=()=>confirm('Remplacer tout par l’exemple de démonstration ?')&&api('POST','/api/reset');
 $('#wd').onchange=e=>api('PUT','/api/config',{workdays:e.target.checked});
 $('#zoom').oninput=e=>setZoom(+e.target.value);$('#zi').onclick=()=>setZoom(DW*1.25);$('#zo').onclick=()=>setZoom(DW/1.25);
 $('#g').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(DW*(e.deltaY<0?1.1:1/1.1))}},{passive:false});

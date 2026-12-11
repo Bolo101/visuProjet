@@ -1,7 +1,9 @@
 """Planning multi-projets (Gantt) - Flask. Lancer : python app.py -> http://127.0.0.1:5000"""
 import json, os, uuid
 from datetime import date, timedelta
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_file, send_from_directory
+
+from pdf_export import build_pdf
 
 app = Flask(__name__, static_folder="static")
 DB = os.environ.get("DATA_FILE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
@@ -122,6 +124,17 @@ def find(d, tid):
         for t in p["tasks"]:
             if t["id"] == tid:
                 return p, t
+
+
+@app.get("/api/export.pdf")
+def export_pdf():
+    """Export PDF d'un ou plusieurs projets : /api/export.pdf?ids=id1,id2 (tous si ids absent)."""
+    d = load()
+    ids = {i for i in request.args.get("ids", "").split(",") if i} or {p["id"] for p in d["projects"]}
+    data = [{**p, "tasks": schedule(p, d["workdays"])} for p in d["projects"] if p["id"] in ids]
+    if not data:
+        return jsonify(error="Aucun projet à exporter."), 400
+    return send_file(build_pdf(data), mimetype="application/pdf", as_attachment=True, download_name="planning.pdf")
 
 
 @app.get("/")

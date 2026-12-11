@@ -9,7 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 2) Code de l'application
-COPY app.py .
+COPY app.py pdf_export.py ./
 COPY static ./static
 
 # 3) Utilisateur non-root + dossier de données (monté en volume)
